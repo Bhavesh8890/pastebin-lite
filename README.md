@@ -1,36 +1,78 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pastebin Lite
 
-## Getting Started
+A secure, ephemeral text sharing application built with Next.js and Redis.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Create Pastes**: Share arbitrary text securely.
+- **Expiration (TTL)**: Optional time-based expiry (e.g., 1 hour, 1 day).
+- **View Limits**: Optional maximum view count (e.g., burn after reading).
+- **Premium UI**: Clean, responsive dark-mode interface.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Tech Stack
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Framework**: Next.js (App Router)
+- **Language**: TypeScript
+- **Persistence**: Redis (ioredis)
+- **Styling**: Vanilla CSS (Modules/Global)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Persistence Layer
 
-## Learn More
+This project uses **Redis** for persistence.
+The data model consists of:
+- `paste:<id>`: JSON string containing content, creation time, expiry time, max views, and initial remaining views.
+- `paste:<id>:views`: Atomic integer counter for remaining views (if max views is set).
 
-To learn more about Next.js, take a look at the following resources:
+**Design Decision**:
+Redis is ideal for this use case because:
+1. **TTL Support**: Redis handle time-based eviction natively, ensuring data is cleaned up.
+2. **Atomic Operations**: `DECR` ensures that concurrent requests cannot exceed the view limit (race-condition free).
+3. **Performance**: Fast in-memory access is crucial for a read-heavy pastebin.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Running Locally
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. **Clone the repository**:
+   ```bash
+   git clone <repo-url>
+   cd pastebin-lite
+   ```
 
-## Deploy on Vercel
+2. **Install dependencies**:
+   ```bash
+   npm install
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+3. **Start Redis**:
+   Ensure you have a Redis instance running locally (default port 6379).
+   ```bash
+   # Example with Docker
+   docker run -p 6379:6379 -d redis
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+4. **Environment Setup** (Optional):
+   Create a `.env.local` file if your Redis URL differs from `redis://localhost:6379`.
+   ```bash
+   REDIS_URL=redis://your-redis-host:6379
+   ```
+
+5. **Run the app**:
+   ```bash
+   npm run dev
+   ```
+
+6. **Open in Browser**:
+   Visit [http://localhost:3000](http://localhost:3000).
+
+## Testing
+
+Deterministic time testing is supported via `TEST_MODE=1` and `x-test-now-ms` header.
+- If `TEST_MODE=1`, the application uses the timestamp provided in the header for expiry logic.
+- Redis expires are still set for cleanup, but logic validation strictly follows the header time.
+
+## Deployment
+
+Deploying to Vercel is recommended:
+1. Push code to GitHub.
+2. Import project in Vercel.
+3. Provision a Vercel KV store (Redis) and link it.
+4. The environment variable `REDIS_URL` (or `KV_URL`) will be automatically set.
